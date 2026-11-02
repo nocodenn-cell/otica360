@@ -50,7 +50,7 @@ interface LayoutProps {
 
 export default function Layout({ onLogout, user }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { toast } = useApp();
+  const { toast, dataStatus } = useApp();
   const location = useLocation();
 
   const currentItem =
@@ -113,11 +113,10 @@ export default function Layout({ onLogout, user }: LayoutProps) {
             </div>
           ))}
         </nav>
-
         <div className="px-4 py-4 border-t border-white/5">
           <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            Modo demonstração — dados locais
+            <span className={`w-1.5 h-1.5 rounded-full ${dataStatus === 'demo' ? 'bg-emerald-400' : 'bg-blue-400'}`} />
+            {dataStatus === 'demo' ? 'Modo demonstração — dados locais' : 'Modo servidor — dados da organização'}
           </div>
         </div>
       </aside>
