@@ -42,7 +42,8 @@ export default function Customers() {
       const ok = await updateCustomer(editingId, form);
       if (ok) showToast('Cliente atualizado!');
     } else {
-      addCustomer(customerData);
+      const ok = await addCustomer(customerData);
+      if (!ok) return; // mantém o formulário para não perder o que foi digitado
     }
     resetForm();
   };

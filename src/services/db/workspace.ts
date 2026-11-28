@@ -50,10 +50,27 @@ function fail(e: unknown): CommitResult<never> {
   return { ok: false, error: errorFrom(e) };
 }
 
+// O PostgREST limita cada resposta a api.max_rows (1000 linhas): lê todas as páginas.
+const PAGE_SIZE = 1000;
+
+async function fetchAllPages(
+  run: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>,
+): Promise<Row[]> {
+  const out: Row[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const res = await run(from, from + PAGE_SIZE - 1);
+    if (res.error) throw res.error;
+    const batch = res.data ?? [];
+    out.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return out;
+}
+
 async function selectAll(table: string, orgId: string, orderBy = 'created_at'): Promise<Row[]> {
-  const rows = await client().from(table).select('*').eq('organization_id', orgId).order(orderBy);
-  if (rows.error) throw rows.error;
-  return rows.data ?? [];
+  return fetchAllPages((from, to) =>
+    client().from(table).select('*').eq('organization_id', orgId).order(orderBy).order('id').range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>,
+  );
 }
 
 function chunks<T>(arr: T[], size = CHUNK): T[][] {
@@ -78,17 +95,23 @@ export async function loadWorkspace(orgId: string): Promise<CommitResult<Workspa
     ]);
     if (org.error) throw org.error;
 
-    const salesRes = await c.from('sales')
-      .select('*, sale_items(*)')
-      .eq('organization_id', orgId)
-      .order('sale_date');
-    if (salesRes.error) throw salesRes.error;
+    const salesRows = await fetchAllPages((from, to) =>
+      c.from('sales')
+        .select('*, sale_items(*)')
+        .eq('organization_id', orgId)
+        .order('sale_date')
+        .order('id')
+        .range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>,
+    );
 
-    const quotesRes = await c.from('quotes')
-      .select('*, quote_items(*)')
-      .eq('organization_id', orgId)
-      .order('created_at');
-    if (quotesRes.error) throw quotesRes.error;
+    const quotesRows = await fetchAllPages((from, to) =>
+      c.from('quotes')
+        .select('*, quote_items(*)')
+        .eq('organization_id', orgId)
+        .order('created_at')
+        .order('id')
+        .range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>,
+    );
 
     return {
       ok: true,
@@ -103,8 +126,8 @@ export async function loadWorkspace(orgId: string): Promise<CommitResult<Workspa
         messageTemplates: templates.map(m.toAppTemplate),
         campaigns: campaigns.map(m.toAppCampaign),
         messageEvents: messages.map(m.toAppMessageEvent),
-        sales: (salesRes.data ?? []).map((row: Row) => m.toAppSale(row, (row.sale_items as Row[]) ?? [])),
-        quotes: (quotesRes.data ?? []).map((row: Row) => m.toAppQuote(row, (row.quote_items as Row[]) ?? [])),
+        sales: salesRows.map((row: Row) => m.toAppSale(row, (row.sale_items as Row[]) ?? [])),
+        quotes: quotesRows.map((row: Row) => m.toAppQuote(row, (row.quote_items as Row[]) ?? [])),
       },
     };
   } catch (e) {

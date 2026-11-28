@@ -11,6 +11,7 @@ function chain(result: { data?: unknown; error?: unknown; singleData?: unknown }
     select: () => c,
     eq: () => c,
     order: () => c,
+    range: () => c,
     maybeSingle: () => Promise.resolve(result),
     single: () => Promise.resolve({ data: result.singleData ?? result.data, error: result.error ?? null }),
     then: (res: (v: unknown) => unknown) => res(result),

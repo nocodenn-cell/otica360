@@ -179,7 +179,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       legacy.organization?.id !== orgId &&
       legacyHasRecords(legacy) &&
       !migrated.includes(orgId) &&
-      can('create')
+      (user?.role === 'owner' || user?.role === 'admin')
     ) {
       const up = await uploadLegacyWorkspace(legacy, orgId);
       if (seq !== loadSeqRef.current) return;
