@@ -1,4 +1,4 @@
-import { Customer, Product, Sale, SaleItem, Lead, Quote, QuoteItem, FollowUpTask, MessageEvent, MessageTemplate, MarketingCampaign } from '../../types';
+import { Customer, Product, Sale, SaleItem, Lead, Quote, QuoteItem, FollowUpTask, MessageEvent, MessageTemplate, MarketingCampaign, StockMovement } from '../../types';
 
 type Row = Record<string, unknown>;
 
@@ -60,6 +60,10 @@ export function toAppProduct(row: Row): Product {
     cost: num(row.cost),
     code: str(row.code),
     active: bool(row.active),
+    stockQuantity: row.stock_quantity === null || row.stock_quantity === undefined
+      ? null
+      : num(row.stock_quantity),
+    minStock: num(row.min_stock),
     createdAt: str(row.created_at),
     updatedAt: str(row.updated_at),
   };
@@ -75,6 +79,44 @@ export function toDbProduct(p: Partial<Product>): Row {
   if (p.cost !== undefined) db.cost = p.cost;
   if (p.code !== undefined) db.code = p.code;
   if (p.active !== undefined) db.active = p.active;
+  if (p.stockQuantity !== undefined) db.stock_quantity = p.stockQuantity;
+  if (p.minStock !== undefined) db.min_stock = p.minStock;
+  return db;
+}
+
+export function toAppStockMovement(row: Row): StockMovement {
+  return {
+    id: str(row.id),
+    organizationId: str(row.organization_id),
+    productId: str(row.product_id),
+    productName: str(row.product_name),
+    type: str(row.type, 'adjustment') as StockMovement['type'],
+    quantity: num(row.quantity),
+    balanceAfter: row.balance_after === null || row.balance_after === undefined
+      ? null
+      : num(row.balance_after),
+    referenceId: row.reference_id ? str(row.reference_id) : null,
+    referenceType: row.reference_type ? str(row.reference_type) : null,
+    date: str(row.movement_date),
+    notes: str(row.notes),
+    createdAt: str(row.created_at),
+  };
+}
+
+export function toDbStockMovement(m: Partial<StockMovement>): Row {
+  const db: Row = {};
+  if (m.id !== undefined) db.id = m.id;
+  if (m.organizationId !== undefined) db.organization_id = m.organizationId;
+  if (m.productId !== undefined) db.product_id = m.productId;
+  if (m.productName !== undefined) db.product_name = m.productName;
+  if (m.type !== undefined) db.type = m.type;
+  if (m.quantity !== undefined) db.quantity = m.quantity;
+  if (m.balanceAfter !== undefined) db.balance_after = m.balanceAfter;
+  if (m.referenceId !== undefined) db.reference_id = m.referenceId;
+  if (m.referenceType !== undefined) db.reference_type = m.referenceType;
+  if (m.date !== undefined) db.movement_date = m.date;
+  if (m.notes !== undefined) db.notes = m.notes;
+  if (m.createdAt !== undefined) db.created_at = m.createdAt;
   return db;
 }
 

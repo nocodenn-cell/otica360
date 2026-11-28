@@ -8,3 +8,6 @@ build/
 .env
 .env.local
 supabase/.temp/
+
+# Claude Code local skill links
+.claude/

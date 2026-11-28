@@ -6,6 +6,7 @@ import {
   addCustomer as addCustomerStore, updateCustomer as updateCustomerStore,
   addProduct as addProductStore, updateProduct as updateProductStore,
   addSale as addSaleStore, updateSaleStatus as updateSaleStatusStore,
+  addStockMovement as addStockMovementStore,
   addLead as addLeadStore, updateLead as updateLeadStore,
   addQuote as addQuoteStore, updateQuote as updateQuoteStore,
   addFollowUp as addFollowUpStore, updateFollowUp as updateFollowUpStore,
@@ -13,11 +14,13 @@ import {
   addMessageEvent as addMessageEventStore,
 } from '../utils/storage';
 import {
-  loadWorkspace, uploadLegacyWorkspace, isEmptyWorkspace,
+  loadWorkspace, loadInventory, uploadLegacyWorkspace, isEmptyWorkspace,
   customersRepo, productsRepo, leadsRepo, followUpsRepo, campaignsRepo, messagesRepo,
-  createSale, updateSaleStatus as repoUpdateSaleStatus, createQuote, updateQuote as repoUpdateQuote,
+  createSale, updateSaleStatus as repoUpdateSaleStatus, cancelSale as repoCancelSale,
+  applyStockMovement, createQuote, updateQuote as repoUpdateQuote,
   CommitResult, WorkspaceData,
 } from '../services/db/workspace';
+import { StockOperationType } from '../utils/stock';
 
 export type DataStatus = 'demo' | 'loading' | 'ready' | 'error';
 
@@ -52,6 +55,7 @@ function workspaceToState(w: WorkspaceData, orgId: string, orgName: string, user
     user,
     customers: w.customers,
     products: w.products,
+    stockMovements: w.stockMovements,
     sales: w.sales,
     leads: w.leads,
     quotes: w.quotes,
@@ -81,6 +85,12 @@ interface AppContextType {
   updateCustomer: (id: string, u: Partial<Customer>) => Promise<boolean>;
   addProduct: (p: Omit<Product, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>) => Promise<boolean>;
   updateProduct: (id: string, u: Partial<Product>) => Promise<boolean>;
+  registerStockMovement: (input: {
+    productId: string;
+    type: StockOperationType;
+    quantity: number;
+    notes: string;
+  }) => Promise<boolean>;
   addSale: (s: Omit<Sale, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>) => Promise<boolean>;
   updateSaleStatus: (id: string, status: Sale['status']) => Promise<boolean>;
   addLead: (l: Omit<Lead, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>) => Promise<boolean>;
@@ -234,12 +244,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (error) {
       console.error('Não foi possível persistir a operação:', error);
-      showToast('Erro ao salvar. Nenhuma alteração foi confirmada.');
+      showToast(error instanceof Error ? error.message : 'Erro ao salvar. Nenhuma alteração foi confirmada.');
       return false;
     }
   }, [publishState, showToast]);
 
   const orgId = user?.organizationId ?? state.organization.id;
+
+  const refreshInventory = useCallback(async () => {
+    if (!isServer) return;
+    const res = await loadInventory(orgId);
+    if (res.ok && res.data) {
+      const data = res.data;
+      patchState(s => ({ ...s, products: data.products, stockMovements: data.stockMovements }));
+    }
+  }, [isServer, orgId, patchState]);
 
   // ---------- Customer ----------
   const addCustomer = useCallback(async (c: Omit<Customer, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>): Promise<boolean> => {
@@ -305,11 +324,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return dispatch({ type: 'UPDATE_PRODUCT', id, updates: u });
   }, [guard, isServer, serverCommit, patchState, dispatch]);
 
+  const registerStockMovement = useCallback(async (input: {
+    productId: string;
+    type: StockOperationType;
+    quantity: number;
+    notes: string;
+  }): Promise<boolean> => {
+    if (!guard('edit')) return false;
+    const date = new Date().toISOString().split('T')[0];
+
+    if (isServer) {
+      const res = await applyStockMovement(input.productId, input.type, input.quantity, input.notes, date);
+      if (!res.ok || !res.data) {
+        showToast(res.error ?? 'Falha ao movimentar estoque. Nenhuma alteração foi confirmada.');
+        return false;
+      }
+      const { product, movement } = res.data;
+      patchState(s => {
+        const next = replaceRow(s, 'products', product.id, product);
+        return movement ? { ...next, stockMovements: [...next.stockMovements, movement] } : next;
+      });
+      showToast(movement ? 'Estoque atualizado!' : 'Nenhuma alteração de estoque.');
+      return true;
+    }
+
+    const ok = dispatch({ type: 'ADD_STOCK_MOVEMENT', input: { ...input, date } });
+    if (ok) showToast('Estoque atualizado!');
+    return ok;
+  }, [guard, isServer, patchState, dispatch, showToast]);
+
   // ---------- Sale ----------
   const addSale = useCallback(async (s: Omit<Sale, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>): Promise<boolean> => {
     if (!guard('create')) return false;
     if (isServer) {
-      return serverCommit(
+      const ok = await serverCommit(
         () => createSale({ ...s, organizationId: orgId } as NewOf<Sale>),
         row => patchState(st => {
           let next = appendRow(st, 'sales', row);
@@ -320,15 +368,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }),
         'Venda registrada!',
       );
+      if (ok) await refreshInventory();
+      return ok;
     }
     const ok = dispatch({ type: 'ADD_SALE', sale: s });
     if (ok) showToast('Venda registrada!');
     return ok;
-  }, [guard, isServer, orgId, serverCommit, patchState, dispatch, showToast]);
+  }, [guard, isServer, orgId, serverCommit, patchState, refreshInventory, dispatch, showToast]);
 
   const updateSaleStatus = useCallback(async (id: string, status: Sale['status']): Promise<boolean> => {
     if (!guard('edit')) return false;
     if (isServer) {
+      if (status === 'cancelled') {
+        const ok = await serverCommit(
+          () => repoCancelSale(id),
+          row => patchState(s => replaceRow(s, 'sales', id, { status, updatedAt: row.updatedAt })),
+          'Venda cancelada e estoque estornado.',
+        );
+        if (ok) await refreshInventory();
+        return ok;
+      }
       return serverCommit(
         () => repoUpdateSaleStatus(id, status),
         row => patchState(s => replaceRow(s, 'sales', id, { status, updatedAt: row.updatedAt })),
@@ -338,7 +397,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const ok = dispatch({ type: 'UPDATE_SALE_STATUS', id, status });
     if (ok) showToast('Status atualizado!');
     return ok;
-  }, [guard, isServer, serverCommit, patchState, dispatch, showToast]);
+  }, [guard, isServer, serverCommit, patchState, refreshInventory, dispatch, showToast]);
 
   // ---------- Lead ----------
   const addLead = useCallback(async (l: Omit<Lead, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>): Promise<boolean> => {
@@ -453,7 +512,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: AppContextType = {
     state, getState: () => stateRef.current, toast, showToast, dataStatus, reload: () => { void runLoad(); },
     addCustomer, updateCustomer,
-    addProduct, updateProduct,
+    addProduct, updateProduct, registerStockMovement,
     addSale, updateSaleStatus,
     addLead, updateLead,
     addQuote, updateQuote,
@@ -500,6 +559,7 @@ type DemoAction =
   | { type: 'UPDATE_CUSTOMER'; id: string; updates: Partial<Customer> }
   | { type: 'ADD_PRODUCT'; product: Omit<Product, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'> }
   | { type: 'UPDATE_PRODUCT'; id: string; updates: Partial<Product> }
+  | { type: 'ADD_STOCK_MOVEMENT'; input: { productId: string; type: StockOperationType; quantity: number; date: string; notes: string } }
   | { type: 'ADD_SALE'; sale: Omit<Sale, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'> }
   | { type: 'UPDATE_SALE_STATUS'; id: string; status: Sale['status'] }
   | { type: 'ADD_LEAD'; lead: Omit<Lead, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'> }
@@ -519,6 +579,7 @@ function reducerAction(state: AppState, action: DemoAction): AppState {
     case 'UPDATE_CUSTOMER': return updateCustomerStore(state, action.id, action.updates);
     case 'ADD_PRODUCT': return addProductStore(state, action.product);
     case 'UPDATE_PRODUCT': return updateProductStore(state, action.id, action.updates);
+    case 'ADD_STOCK_MOVEMENT': return addStockMovementStore(state, action.input);
     case 'ADD_SALE': return addSaleStore(state, action.sale);
     case 'UPDATE_SALE_STATUS': return updateSaleStatusStore(state, action.id, action.status);
     case 'ADD_LEAD': return addLeadStore(state, action.lead);

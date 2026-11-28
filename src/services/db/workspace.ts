@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../../utils/auth';
 import {
   AppState, Customer, Product, Sale, SaleItem, Lead, Quote, FollowUpTask,
-  MessageEvent, MessageTemplate, MarketingCampaign,
+  MessageEvent, MessageTemplate, MarketingCampaign, StockMovement,
 } from '../../types';
 import * as m from './mappers';
 
@@ -17,6 +17,7 @@ export interface WorkspaceData {
   organizationName: string;
   customers: Customer[];
   products: Product[];
+  stockMovements: StockMovement[];
   sales: Sale[];
   leads: Lead[];
   quotes: Quote[];
@@ -64,10 +65,11 @@ function chunks<T>(arr: T[], size = CHUNK): T[][] {
 export async function loadWorkspace(orgId: string): Promise<CommitResult<WorkspaceData>> {
   try {
     const c = client();
-    const [org, customers, products, leads, followUps, templates, campaigns, messages] = await Promise.all([
+    const [org, customers, products, stockMovements, leads, followUps, templates, campaigns, messages] = await Promise.all([
       c.from('organizations').select('name').eq('id', orgId).maybeSingle(),
       selectAll('customers', orgId),
       selectAll('products', orgId),
+      selectAll('stock_movements', orgId, 'movement_date'),
       selectAll('leads', orgId),
       selectAll('follow_up_tasks', orgId, 'scheduled_date'),
       selectAll('message_templates', orgId),
@@ -95,6 +97,7 @@ export async function loadWorkspace(orgId: string): Promise<CommitResult<Workspa
         organizationName: (org.data?.name as string) ?? 'Ateliê da Ótica',
         customers: customers.map(m.toAppCustomer),
         products: products.map(m.toAppProduct),
+        stockMovements: stockMovements.map(m.toAppStockMovement),
         leads: leads.map(m.toAppLead),
         followUps: followUps.map(m.toAppFollowUp),
         messageTemplates: templates.map(m.toAppTemplate),
@@ -102,6 +105,64 @@ export async function loadWorkspace(orgId: string): Promise<CommitResult<Workspa
         messageEvents: messages.map(m.toAppMessageEvent),
         sales: (salesRes.data ?? []).map((row: Row) => m.toAppSale(row, (row.sale_items as Row[]) ?? [])),
         quotes: (quotesRes.data ?? []).map((row: Row) => m.toAppQuote(row, (row.quote_items as Row[]) ?? [])),
+      },
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function loadInventory(
+  orgId: string,
+): Promise<CommitResult<{ products: Product[]; stockMovements: StockMovement[] }>> {
+  try {
+    const c = client();
+    const [products, movements] = await Promise.all([
+      selectAll('products', orgId),
+      selectAll('stock_movements', orgId, 'movement_date'),
+    ]);
+    return {
+      ok: true,
+      error: null,
+      data: {
+        products: products.map(m.toAppProduct),
+        stockMovements: movements.map(m.toAppStockMovement),
+      },
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export interface StockMovementResult {
+  product: Product;
+  movement: StockMovement | null;
+}
+
+export async function applyStockMovement(
+  productId: string,
+  type: 'entry' | 'adjustment',
+  quantity: number,
+  notes: string,
+  date: string,
+): Promise<CommitResult<StockMovementResult>> {
+  try {
+    const res = await client().rpc('apply_stock_movement', {
+      p_product_id: productId,
+      p_type: type,
+      p_quantity: quantity,
+      p_notes: notes,
+      p_movement_date: date,
+    });
+    if (res.error) throw res.error;
+    const data = res.data as { product: Row; movement: Row | null } | null;
+    if (!data?.product) throw new Error('Resposta inválida do servidor ao movimentar estoque.');
+    return {
+      ok: true,
+      error: null,
+      data: {
+        product: m.toAppProduct(data.product),
+        movement: data.movement ? m.toAppStockMovement(data.movement) : null,
       },
     };
   } catch (e) {
@@ -200,6 +261,17 @@ export async function updateSaleStatus(id: string, status: Sale['status']): Prom
   return updateRow('sales', id, { status }, (row) => m.toAppSale(row));
 }
 
+export async function cancelSale(id: string): Promise<CommitResult<Sale>> {
+  try {
+    const res = await client().rpc('cancel_sale_with_stock', { p_sale_id: id });
+    if (res.error) throw res.error;
+    if (!res.data) throw new Error('Resposta inválida do servidor ao cancelar a venda.');
+    return { ok: true, error: null, data: m.toAppSale(res.data as Row) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function createQuote(q: NewEntity<Quote>): Promise<CommitResult<Quote>> {
   try {
     const res = await client().rpc('create_quote_with_items', {
@@ -230,7 +302,8 @@ export async function updateQuote(id: string, patch: Partial<Quote>): Promise<Co
 export function isEmptyWorkspace(w: WorkspaceData): boolean {
   return w.customers.length === 0 && w.products.length === 0 && w.sales.length === 0 &&
     w.leads.length === 0 && w.quotes.length === 0 && w.followUps.length === 0 &&
-    w.messageEvents.length === 0 && w.campaigns.length === 0;
+    w.messageEvents.length === 0 && w.campaigns.length === 0 &&
+    (w.stockMovements ?? []).length === 0;
 }
 
 // Upload do acervo local (org-default do modo demonstração) para a
@@ -259,6 +332,11 @@ export async function uploadLegacyWorkspace(legacy: AppState, orgId: string): Pr
 
     const products = legacy.products.map(p => m.toDbProduct({ ...withOrg(p), organizationId: orgId }));
     if (products.length) await post('products', products);
+
+    const stockMovements = (legacy.stockMovements ?? []).map(sm => m.toDbStockMovement({
+      ...withOrg(sm), organizationId: orgId,
+    }));
+    if (stockMovements.length) await post('stock_movements', stockMovements);
 
     const leads = legacy.leads.map(l => m.toDbLead({ ...withOrg(l), organizationId: orgId }));
     if (leads.length) await post('leads', leads);

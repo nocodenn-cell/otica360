@@ -71,6 +71,39 @@ describe('mappers', () => {
     const item = m.toRpcSaleItem({ id: 'i1', productId: '', productName: 'X', quantity: 1, unitPrice: 10, discount: 0, total: 10 });
     expect(item).toEqual({ product_id: null, product_name: 'X', quantity: 1, unit_price: 10, discount: 0, total: 10 });
   });
+
+  it('toAppProduct mapeia estoque e trata produto legado sem controle', async () => {
+    const m = await import('../src/services/db/mappers');
+    const controlled = m.toAppProduct({ id: 'p1', stock_quantity: 4, min_stock: 2 });
+    expect(controlled.stockQuantity).toBe(4);
+    expect(controlled.minStock).toBe(2);
+
+    const legacy = m.toAppProduct({ id: 'p2', stock_quantity: null });
+    expect(legacy.stockQuantity).toBeNull();
+    expect(legacy.minStock).toBe(0);
+  });
+
+  it('toDbProduct envia stock_quantity e min_stock', async () => {
+    const m = await import('../src/services/db/mappers');
+    const db = m.toDbProduct({ name: 'A', stockQuantity: 3, minStock: 1 });
+    expect(db).toEqual({ name: 'A', stock_quantity: 3, min_stock: 1 });
+  });
+
+  it('toAppStockMovement e toDbStockMovement preservam delta e saldo', async () => {
+    const m = await import('../src/services/db/mappers');
+    const movement = m.toAppStockMovement({
+      id: 'm1', organization_id: 'org1', product_id: 'p1', product_name: 'A',
+      type: 'sale', quantity: -2, balance_after: 3, reference_id: 's1',
+      reference_type: 'sale', movement_date: '2026-11-03', notes: '', created_at: 'x',
+    });
+    expect(movement).toMatchObject({ type: 'sale', quantity: -2, balanceAfter: 3, date: '2026-11-03' });
+
+    const db = m.toDbStockMovement(movement);
+    expect(db).toMatchObject({
+      organization_id: 'org1', product_id: 'p1', quantity: -2,
+      balance_after: 3, movement_date: '2026-11-03',
+    });
+  });
 });
 
 describe('workspace', () => {
@@ -98,6 +131,7 @@ describe('workspace', () => {
     expect(res.ok).toBe(true);
     expect(res.data!.organizationName).toBe('Otica X');
     expect(res.data!.customers[0].name).toBe('Maria');
+    expect(res.data!.stockMovements).toEqual([]);
   });
 
   it('loadWorkspace converte erro 42501 em mensagem de permissao', async () => {
@@ -128,6 +162,84 @@ describe('workspace', () => {
     const args = rpc.mock.calls[0][1] as Record<string, unknown>;
     expect(args.p_sale_date).toBe('2026-10-02');
     expect((args.p_items as Array<Record<string, unknown>>)[0].product_id).toBe('p1');
+  });
+
+  it('loadInventory carrega produtos e movimentações da organização', async () => {
+    clientHolder.client = fakeClient({
+      products: { data: [{ id: 'p1', organization_id: 'org1', name: 'A', category: 'frames', price: 10, cost: 5, code: '', active: true, stock_quantity: 2, min_stock: 1 }] },
+      stock_movements: { data: [{ id: 'm1', organization_id: 'org1', product_id: 'p1', product_name: 'A', type: 'entry', quantity: 2, balance_after: 2, movement_date: '2026-11-03', notes: '', created_at: 'x' }] },
+    }, () => {});
+
+    const w = await import('../src/services/db/workspace');
+    const res = await w.loadInventory('org1');
+    expect(res.ok).toBe(true);
+    expect(res.data!.products[0].stockQuantity).toBe(2);
+    expect(res.data!.stockMovements[0]).toMatchObject({ productId: 'p1', type: 'entry', quantity: 2 });
+  });
+
+  it('applyStockMovement chama RPC e retorna produto com saldo atualizado', async () => {
+    const rpc = vi.fn(async () => ({
+      data: {
+        product: { id: 'p1', organization_id: 'org1', name: 'A', category: 'frames', price: 10, cost: 5, code: '', active: true, stock_quantity: 5, min_stock: 1 },
+        movement: { id: 'm1', organization_id: 'org1', product_id: 'p1', product_name: 'A', type: 'entry', quantity: 3, balance_after: 5, movement_date: '2026-11-03', notes: '', created_at: 'x' },
+      },
+      error: null,
+    }));
+    clientHolder.client = { from: () => chain({ data: [] }), rpc };
+
+    const w = await import('../src/services/db/workspace');
+    const res = await w.applyStockMovement('p1', 'entry', 3, 'Compra', '2026-11-03');
+    expect(res.ok).toBe(true);
+    expect(res.data!.product.stockQuantity).toBe(5);
+    expect(res.data!.movement!.balanceAfter).toBe(5);
+    expect(rpc).toHaveBeenCalledWith('apply_stock_movement', {
+      p_product_id: 'p1', p_type: 'entry', p_quantity: 3,
+      p_notes: 'Compra', p_movement_date: '2026-11-03',
+    });
+  });
+
+  it('applyStockMovement propaga erro da RPC sem confirmar operação', async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { message: 'estoque insuficiente' } }));
+    clientHolder.client = { from: () => chain({ data: [] }), rpc };
+
+    const w = await import('../src/services/db/workspace');
+    const res = await w.applyStockMovement('p1', 'entry', 1, '', '2026-11-03');
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('estoque insuficiente');
+  });
+
+  it('cancelSale chama RPC com o id da venda', async () => {
+    const rpc = vi.fn(async () => ({
+      data: { id: 's1', organization_id: 'org1', number: '1', customer_name: 'Maria', sale_date: '2026-11-03', subtotal: 10, discount: 0, total: 10, payment_method: 'pix', status: 'cancelled', origin: 'store', responsible: '', notes: '', created_at: 'x', updated_at: 'y' },
+      error: null,
+    }));
+    clientHolder.client = { from: () => chain({ data: [] }), rpc };
+
+    const w = await import('../src/services/db/workspace');
+    const res = await w.cancelSale('s1');
+    expect(res.ok).toBe(true);
+    expect(res.data!.status).toBe('cancelled');
+    expect(rpc).toHaveBeenCalledWith('cancel_sale_with_stock', { p_sale_id: 's1' });
+  });
+
+  it('uploadLegacyWorkspace insere movimentações após produtos', async () => {
+    const order: string[] = [];
+    const now = '2026-01-01T00:00:00Z';
+    const legacy = {
+      organization: { id: 'org-default', name: 'L', createdAt: now },
+      user: { id: 'u', organizationId: 'org-default', name: '', email: '', role: 'admin' as const, createdAt: now },
+      customers: [], sales: [], leads: [], quotes: [], followUps: [], messageEvents: [],
+      messageTemplates: [], campaigns: [], auditLogs: [],
+      products: [{ id: 'p1', organizationId: 'org-default', name: 'A', category: 'frames' as const, price: 1, cost: 1, code: '', active: true, stockQuantity: 4, minStock: 1, createdAt: now, updatedAt: now }],
+      stockMovements: [{ id: 'm1', organizationId: 'org-default', productId: 'p1', productName: 'A', type: 'entry' as const, quantity: 4, balanceAfter: 4, referenceId: null, referenceType: 'manual' as const, date: '2026-11-03', notes: '', createdAt: now }],
+    };
+    clientHolder.client = fakeClient({}, (t) => order.push(t));
+
+    const w = await import('../src/services/db/workspace');
+    const res = await w.uploadLegacyWorkspace(legacy as never, 'org-real');
+    expect(res.ok).toBe(true);
+    expect(order.indexOf('products')).toBeLessThan(order.indexOf('stock_movements'));
+    expect(res.data).toBe(2);
   });
 
   it('uploadLegacyWorkspace insere na ordem das FKs e preserva ids', async () => {
