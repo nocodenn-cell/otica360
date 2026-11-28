@@ -3,3 +3,11 @@ node_modules/
 dist/
 build/
 *.log
+
+# Ambiente local (nunca commitar chaves)
+.env
+.env.local
+supabase/.temp/
+
+# Claude Code local skill links
+.claude/

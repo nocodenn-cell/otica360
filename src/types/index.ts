@@ -11,7 +11,7 @@ export interface UserProfile {
   organizationId: string;
   name: string;
   email: string;
-  role: 'admin' | 'operator' | 'viewer';
+  role: 'owner' | 'admin' | 'operator' | 'viewer';
   createdAt: string;
 }
 
@@ -48,8 +48,28 @@ export interface Product {
   cost: number;
   code: string;
   active: boolean;
+  stockQuantity: number | null;
+  minStock: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export type StockStatus = 'normal' | 'low' | 'out' | 'uncontrolled';
+export type StockMovementType = 'entry' | 'sale' | 'adjustment' | 'cancellation';
+
+export interface StockMovement {
+  id: string;
+  organizationId: string;
+  productId: string;
+  productName: string;
+  type: StockMovementType;
+  quantity: number;
+  balanceAfter: number | null;
+  referenceId: string | null;
+  referenceType: string | null;
+  date: string;
+  notes: string;
+  createdAt: string;
 }
 
 export type PaymentMethod = 'pix' | 'cash' | 'credit' | 'debit' | 'installment' | 'other';
@@ -216,6 +236,7 @@ export interface AppState {
   user: UserProfile;
   customers: Customer[];
   products: Product[];
+  stockMovements: StockMovement[];
   sales: Sale[];
   leads: Lead[];
   quotes: Quote[];

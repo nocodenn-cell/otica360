@@ -1,12 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../contexts/AppContext';
+import { useAuth } from '../contexts/AuthContext';
 import { formatCurrency, formatDate, formatPhone, PAYMENT_LABELS, SALE_STATUS_LABELS, ORIGIN_LABELS, generateSaleNumber, getTodayStr } from '../utils/format';
 import { Sale, SaleItem, PaymentMethod, SaleStatus, CustomerOrigin } from '../types';
 import { Plus, Search, X, ShoppingCart, Trash2 } from 'lucide-react';
 import { validateSaleItems } from '../utils/saleValidation';
+import { checkStockAvailability, isStockControlled } from '../utils/stock';
 
 export default function Sales() {
   const { state, addSale, updateSaleStatus, showToast } = useApp();
+  const { can } = useAuth();
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [saleItems, setSaleItems] = useState<SaleItem[]>([]);
@@ -27,6 +30,14 @@ export default function Sales() {
     const product = state.products.find(p => p.id === selectedProductId);
     if (!product) return;
     const existing = saleItems.find(i => i.productId === selectedProductId);
+    if (isStockControlled(product)) {
+      const current = existing?.quantity ?? 0;
+      const available = product.stockQuantity!;
+      if (current + selectedQty > available) {
+        showToast(`Estoque insuficiente para "${product.name}": disponível ${available}, solicitado ${current + selectedQty}.`);
+        return;
+      }
+    }
     if (existing) {
       setSaleItems(saleItems.map(i => i.productId === selectedProductId ? { ...i, quantity: i.quantity + selectedQty, total: (i.quantity + selectedQty) * i.unitPrice - i.discount } : i));
     } else {
@@ -41,14 +52,16 @@ export default function Sales() {
     setSaleItems(saleItems.filter(i => i.id !== itemId));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (saleItems.length === 0) { showToast('Adicione pelo menos um item.'); return; }
     if (!form.date) { showToast('Informe a data da venda.'); return; }
+    const stockError = checkStockAvailability(state.products, saleItems);
+    if (stockError) { showToast(stockError); return; }
     const validationError = validateSaleItems(saleItems, form.discount);
     if (validationError) { showToast(validationError); return; }
 
     const saleNumber = generateSaleNumber(state.sales);
-    addSale({
+    const ok = await addSale({
       number: saleNumber,
       customerId: form.customerId || null,
       customerName: form.customerName || 'Cliente não identificado',
@@ -63,6 +76,7 @@ export default function Sales() {
       responsible: form.responsible,
       notes: form.notes,
     });
+    if (!ok) return;
     resetForm();
   };
 
@@ -82,9 +96,11 @@ export default function Sales() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <h2 className="page-title">Vendas</h2>
-        <button onClick={() => setShowForm(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Nova Venda
-        </button>
+        {can('create') && (
+          <button onClick={() => setShowForm(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> Nova Venda
+          </button>
+        )}
       </div>
 
       <div className="relative">
@@ -127,7 +143,7 @@ export default function Sales() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      {s.status === 'completed' && (
+                      {s.status === 'completed' && can('edit') && (
                         <button onClick={() => handleCancel(s.id)} className="text-xs text-red-500 hover:text-red-700">Cancelar</button>
                       )}
                     </td>
@@ -141,7 +157,7 @@ export default function Sales() {
 
       {/* Sale Form Modal */}
       {showForm && (
-        <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Nova Venda</h3>
@@ -172,11 +188,32 @@ export default function Sales() {
               <div className="flex flex-col sm:flex-row gap-2">
                 <select value={selectedProductId} onChange={e => setSelectedProductId(e.target.value)} className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm">
                   <option value="">Selecione um produto...</option>
-                  {state.products.filter(p => p.active).map(p => <option key={p.id} value={p.id}>{p.name} - {formatCurrency(p.price)}</option>)}
+                  {state.products.filter(p => p.active).map(p => {
+                    const controlled = isStockControlled(p);
+                    const out = controlled && p.stockQuantity! <= 0;
+                    return (
+                      <option key={p.id} value={p.id} disabled={out}>
+                        {p.name} - {formatCurrency(p.price)}
+                        {controlled ? ` (${p.stockQuantity} em estoque)` : ' (sem controle)'}
+                        {out ? ' — esgotado' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
                 <input type="number" min={1} value={selectedQty} onChange={e => setSelectedQty(parseInt(e.target.value) || 1)} className="w-20 px-3 py-2 border border-gray-200 rounded-lg text-sm" />
                 <button onClick={addItem} disabled={!selectedProductId} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50">Adicionar</button>
               </div>
+              {(() => {
+                const selected = state.products.find(p => p.id === selectedProductId);
+                if (!selected) return null;
+                return (
+                  <p className={`text-xs mt-2 ${isStockControlled(selected) && selected.stockQuantity! <= 0 ? 'text-red-600' : 'text-gray-500'}`}>
+                    {isStockControlled(selected)
+                      ? `Disponível: ${selected.stockQuantity} un.${selected.minStock > 0 ? ` · Mínimo: ${selected.minStock}` : ''}`
+                      : 'Produto sem controle de estoque.'}
+                  </p>
+                );
+              })()}
             </div>
 
             {/* Items List */}
