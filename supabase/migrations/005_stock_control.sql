@@ -175,7 +175,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('sale-number:' || v_org::TEXT, 0));
 
   SELECT COALESCE(MAX(number::INT), 0) + 1 INTO v_number
-    FROM public.sales WHERE organization_id = v_org AND number ~ '^[0-9]+
+    FROM public.sales WHERE organization_id = v_org AND number ~ '^[0-9]+$';
 
   INSERT INTO public.sales (
     organization_id, number, customer_id, customer_name, sale_date,

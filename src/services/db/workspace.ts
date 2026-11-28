@@ -232,8 +232,20 @@ export const customersRepo = {
 };
 
 export const productsRepo = {
-  insert: (p: NewEntity<Product>) => insertRow('products', m.toDbProduct(p), m.toAppProduct),
-  update: (id: string, patch: Partial<Product>) => updateRow('products', id, m.toDbProduct(patch), m.toAppProduct),
+  // Criação passa pela RPC: o saldo inicial vira movimentação de entrada.
+  insert: async (p: NewEntity<Product>): Promise<CommitResult<Product>> => {
+    try {
+      const res = await client().rpc('create_product_with_stock', {
+        p_data: m.toRpcProductData(p),
+        p_initial_stock: p.stockQuantity ?? 0,
+      });
+      if (res.error) throw res.error;
+      return { ok: true, error: null, data: m.toAppProduct(res.data as Row) };
+    } catch (e) {
+      return fail(e);
+    }
+  },
+  update: (id: string, patch: Partial<Product>) => updateRow('products', id, m.toDbProductPatch(patch), m.toAppProduct),
 };
 
 export const leadsRepo = {
@@ -280,8 +292,16 @@ export async function createSale(s: NewEntity<Sale>): Promise<CommitResult<Sale>
   }
 }
 
+// Cancelamento não passa aqui: use cancelSale (estorna o estoque).
 export async function updateSaleStatus(id: string, status: Sale['status']): Promise<CommitResult<Sale>> {
-  return updateRow('sales', id, { status }, (row) => m.toAppSale(row));
+  try {
+    const res = await client().rpc('set_sale_status', { p_sale_id: id, p_status: status });
+    if (res.error) throw res.error;
+    if (!res.data) throw new Error('Resposta inválida do servidor ao atualizar a venda.');
+    return { ok: true, error: null, data: m.toAppSale(res.data as Row) };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function cancelSale(id: string): Promise<CommitResult<Sale>> {
@@ -337,9 +357,10 @@ export async function uploadLegacyWorkspace(legacy: AppState, orgId: string): Pr
     let uploaded = 0;
 
     const withOrg = <T extends { organizationId: string }>(x: T) => ({ ...x, organizationId: orgId });
+    // Cada lote é uma transação na RPC e pode ser reenviado sem duplicar.
     const post = async (table: string, rows: Row[]) => {
       for (const part of chunks(rows)) {
-        const res = await c.from(table).insert(part);
+        const res = await c.rpc('import_legacy_chunk', { p_table: table, p_rows: part });
         if (res.error) throw res.error;
         uploaded += part.length;
       }

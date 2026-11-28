@@ -84,6 +84,27 @@ export function toDbProduct(p: Partial<Product>): Row {
   return db;
 }
 
+// Patch de edição de produto: nunca inclui stock_quantity. O saldo muda
+// só por movimentação (apply_stock_movement), e o grant do banco recusa
+// a coluna mesmo que o patch a inclua.
+export function toDbProductPatch(p: Partial<Product>): Row {
+  const { stockQuantity: _ignored, ...cadastro } = p;
+  return toDbProduct(cadastro);
+}
+
+// Dados de cadastro para a RPC create_product_with_stock.
+export function toRpcProductData(p: Partial<Product>): Row {
+  return {
+    name: p.name,
+    category: p.category,
+    price: p.price,
+    cost: p.cost,
+    code: p.code,
+    active: p.active,
+    min_stock: p.minStock,
+  };
+}
+
 export function toAppStockMovement(row: Row): StockMovement {
   return {
     id: str(row.id),

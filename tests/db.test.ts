@@ -234,7 +234,7 @@ describe('workspace', () => {
       products: [{ id: 'p1', organizationId: 'org-default', name: 'A', category: 'frames' as const, price: 1, cost: 1, code: '', active: true, stockQuantity: 4, minStock: 1, createdAt: now, updatedAt: now }],
       stockMovements: [{ id: 'm1', organizationId: 'org-default', productId: 'p1', productName: 'A', type: 'entry' as const, quantity: 4, balanceAfter: 4, referenceId: null, referenceType: 'manual' as const, date: '2026-11-03', notes: '', createdAt: now }],
     };
-    clientHolder.client = fakeClient({}, (t) => order.push(t));
+    clientHolder.client = fakeClient({}, () => {}, async (_fn, args) => { order.push(String(args.p_table)); return { data: 1, error: null }; });
 
     const w = await import('../src/services/db/workspace');
     const res = await w.uploadLegacyWorkspace(legacy as never, 'org-real');
@@ -256,7 +256,7 @@ describe('workspace', () => {
       messageTemplates: [{ id: 't1', organizationId: 'org-default', name: 'T', content: 'x', channel: 'whatsapp' as const, active: true, createdAt: now }],
       campaigns: [], auditLogs: [],
     };
-    clientHolder.client = fakeClient({}, (t) => order.push(t));
+    clientHolder.client = fakeClient({}, () => {}, async (_fn, args) => { order.push(String(args.p_table)); return { data: 1, error: null }; });
     const w = await import('../src/services/db/workspace');
     const res = await w.uploadLegacyWorkspace(legacy as never, 'org-real');
     expect(res.ok).toBe(true);
