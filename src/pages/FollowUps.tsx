@@ -63,7 +63,7 @@ export default function FollowUps() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-gray-800">Pós-venda & Acompanhamentos</h2>
+        <h2 className="page-title">Pós-venda & Acompanhamentos</h2>
         <button onClick={() => setShowForm(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Nova Tarefa
         </button>
@@ -81,7 +81,7 @@ export default function FollowUps() {
       {/* Task List */}
       <div className="space-y-2">
         {filtered.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-100 p-8 text-center text-gray-400">
+          <div className="surface p-8 text-center text-gray-400">
             <CalendarCheck className="w-12 h-12 mx-auto mb-3 opacity-50" />
             <p>Nenhuma tarefa encontrada.</p>
           </div>
@@ -131,7 +131,7 @@ export default function FollowUps() {
       {/* Form Modal */}
       {showForm && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-md p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Nova Tarefa de Acompanhamento</h3>
               <button onClick={() => setShowForm(false)}><X className="w-5 h-5 text-gray-400" /></button>

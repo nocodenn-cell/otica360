@@ -80,7 +80,7 @@ export default function Customers() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-gray-800">Clientes</h2>
+        <h2 className="page-title">Clientes</h2>
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => setShowImport(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg hover:bg-gray-50">
             <Upload className="w-4 h-4" /> Importar CSV
@@ -103,7 +103,7 @@ export default function Customers() {
       <p className="text-sm text-gray-500">{filtered.length} cliente(s) encontrado(s)</p>
 
       {/* Customer List */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="surface overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-8 text-center text-gray-400">
             <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
@@ -151,7 +151,7 @@ export default function Customers() {
       {/* Form Modal */}
       {showForm && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">{editingId ? 'Editar Cliente' : 'Novo Cliente'}</h3>
               <button onClick={resetForm}><X className="w-5 h-5 text-gray-400" /></button>
@@ -288,7 +288,7 @@ function ImportModal({ onClose, onImport, showToast }: { onClose: () => void; on
 
   return (
     <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold">Importar Clientes (CSV)</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-gray-400" /></button>

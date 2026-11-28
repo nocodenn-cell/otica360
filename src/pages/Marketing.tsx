@@ -25,7 +25,7 @@ export default function Marketing() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-gray-800">Marketing & Atribuição</h2>
+        <h2 className="page-title">Marketing & Atribuição</h2>
         <button onClick={() => setShowForm(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Nova Campanha
         </button>
@@ -40,26 +40,26 @@ export default function Marketing() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Investimento Total</p>
           <p className="text-lg font-bold">{formatCurrency(totalInvestment)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Receita Atribuída</p>
           <p className="text-lg font-bold text-green-600">{formatCurrency(totalRevenue)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">ROAS</p>
           <p className="text-lg font-bold">{overallROAS > 0 ? `${overallROAS.toFixed(2)}x` : '—'}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Leads Gerados</p>
           <p className="text-lg font-bold">{totalLeads}</p>
         </div>
       </div>
 
       {/* Campaign List */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="surface overflow-hidden">
         <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-gray-800">Campanhas ({state.campaigns.length})</h3>
         </div>
@@ -110,7 +110,7 @@ export default function Marketing() {
       </div>
 
       {/* Sales by Origin */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-4">Vendas por Origem</h3>
         {(() => {
           const originMap: Record<string, { count: number; revenue: number }> = {};
@@ -140,7 +140,7 @@ export default function Marketing() {
       {/* Form Modal */}
       {showForm && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Nova Campanha</h3>
               <button onClick={() => setShowForm(false)}><X className="w-5 h-5 text-gray-400" /></button>

@@ -81,7 +81,7 @@ export default function Sales() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-gray-800">Vendas</h2>
+        <h2 className="page-title">Vendas</h2>
         <button onClick={() => setShowForm(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Nova Venda
         </button>
@@ -92,7 +92,7 @@ export default function Sales() {
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por número ou cliente..." className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="surface overflow-hidden">
         {filteredSales.length === 0 ? (
           <div className="p-8 text-center text-gray-400">
             <ShoppingCart className="w-12 h-12 mx-auto mb-3 opacity-50" />
@@ -142,7 +142,7 @@ export default function Sales() {
       {/* Sale Form Modal */}
       {showForm && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Nova Venda</h3>
               <button onClick={resetForm}><X className="w-5 h-5 text-gray-400" /></button>
