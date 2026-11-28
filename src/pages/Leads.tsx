@@ -94,7 +94,7 @@ export default function Leads() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-gray-800">Leads & Orçamentos</h2>
+        <h2 className="page-title">Leads & Orçamentos</h2>
         <button onClick={() => setShowLeadForm(true)} className="flex items-center gap-1 px-3 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Novo Lead
         </button>
@@ -129,19 +129,19 @@ export default function Leads() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Total de leads</p>
           <p className="text-xl font-bold">{state.leads.length}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Taxa de conversão</p>
           <p className="text-xl font-bold">{((leadsByStage['won']?.length || 0) / Math.max(1, state.leads.filter(l => ['won', 'lost'].includes(l.stage)).length) * 100).toFixed(1)}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Valor em pipeline</p>
           <p className="text-xl font-bold">{formatCurrency(state.leads.filter(l => !['won', 'lost'].includes(l.stage)).reduce((s, l) => s + l.estimatedValue, 0))}</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4">
+        <div className="surface p-4">
           <p className="text-xs text-gray-500">Retornos atrasados</p>
           <p className="text-xl font-bold text-red-600">{state.leads.filter(l => !['won', 'lost'].includes(l.stage) && isOverdue(l.nextContactDate)).length}</p>
         </div>
@@ -150,7 +150,7 @@ export default function Leads() {
       {/* Lead Detail Panel */}
       {selectedLead && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">{selectedLead.name}</h3>
               <button onClick={() => setSelectedLead(null)}><X className="w-5 h-5 text-gray-400" /></button>
@@ -208,7 +208,7 @@ export default function Leads() {
       {/* New Lead Form */}
       {showLeadForm && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-md p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Novo Lead</h3>
               <button onClick={() => setShowLeadForm(false)}><X className="w-5 h-5 text-gray-400" /></button>
@@ -240,7 +240,7 @@ export default function Leads() {
       {/* Quote Form */}
       {showQuoteForm && selectedLead && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">Orçamento para {selectedLead.name}</h3>
               <button onClick={() => { setShowQuoteForm(false); setQuoteItems([]); }}><X className="w-5 h-5 text-gray-400" /></button>

@@ -65,7 +65,7 @@ export default function Messages() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-gray-800">Mensagens</h2>
+        <h2 className="page-title">Mensagens</h2>
       </div>
 
       {/* Demo Mode Banner */}
@@ -82,7 +82,7 @@ export default function Messages() {
       </div>
 
       {/* Send Message */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-4">Enviar Mensagem</h3>
         <div className="space-y-3">
           <div>
@@ -121,7 +121,7 @@ export default function Messages() {
       </div>
 
       {/* Message History */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-4">Histórico de Mensagens</h3>
         {state.messageEvents.length === 0 ? (
           <p className="text-sm text-gray-400">Nenhuma mensagem registrada.</p>
@@ -145,7 +145,7 @@ export default function Messages() {
       </div>
 
       {/* Templates */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800">Templates de Mensagem</h3>
           <Settings className="w-4 h-4 text-gray-400" />

@@ -70,10 +70,10 @@ export default function Reports() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-800">Relatórios & Rotina</h2>
+      <h2 className="page-title">Relatórios & Rotina</h2>
 
       {/* My Routine */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
           <CalendarCheck className="w-5 h-5 text-blue-600" /> Minha Rotina
         </h3>
@@ -88,7 +88,7 @@ export default function Reports() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-3">Filtros por Período</h3>
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -104,7 +104,7 @@ export default function Reports() {
       </div>
 
       {/* Sales Report */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800">Relatório de Vendas</h3>
           <button onClick={exportSales} className="flex items-center gap-1 px-3 py-1.5 text-sm bg-green-50 text-green-700 rounded-lg hover:bg-green-100">
@@ -147,7 +147,7 @@ export default function Reports() {
       </div>
 
       {/* Customer Report */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800">Relatório de Clientes</h3>
           <button onClick={exportCustomers} className="flex items-center gap-1 px-3 py-1.5 text-sm bg-green-50 text-green-700 rounded-lg hover:bg-green-100">

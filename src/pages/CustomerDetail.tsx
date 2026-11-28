@@ -44,10 +44,10 @@ export default function CustomerDetail() {
       </button>
 
       {/* Header */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-gray-800">{customer.name}</h2>
+            <h2 className="page-title">{customer.name}</h2>
             <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-gray-500">
               <span className="flex items-center gap-1"><Phone className="w-4 h-4" />{formatPhone(customer.phone)}</span>
               {customer.email && <span className="flex items-center gap-1"><Mail className="w-4 h-4" />{customer.email}</span>}
@@ -75,7 +75,7 @@ export default function CustomerDetail() {
       </div>
 
       {/* Sales History */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-3">Histórico de Compras ({customerSales.length})</h3>
         {customerSales.length > 0 ? (
           <div className="space-y-2">
@@ -100,7 +100,7 @@ export default function CustomerDetail() {
       </div>
 
       {/* Follow-ups */}
-      <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+      <div className="surface p-5 ">
         <h3 className="font-semibold text-gray-800 mb-3">Tarefas de Acompanhamento ({customerFollowUps.length})</h3>
         {customerFollowUps.length > 0 ? (
           <div className="space-y-2">
@@ -123,7 +123,7 @@ export default function CustomerDetail() {
 
       {/* Quotes */}
       {customerQuotes.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+        <div className="surface p-5 ">
           <h3 className="font-semibold text-gray-800 mb-3">Orçamentos ({customerQuotes.length})</h3>
           <div className="space-y-2">
             {customerQuotes.map(q => (
@@ -142,7 +142,7 @@ export default function CustomerDetail() {
       {/* Follow-up Form */}
       {showFollowUpForm && (
         <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl w-full max-w-md p-6">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
             <h3 className="text-lg font-bold mb-4">Nova Tarefa de Acompanhamento</h3>
             <div className="space-y-3">
               <div>

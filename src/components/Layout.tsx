@@ -4,17 +4,44 @@ import { LayoutDashboard, Users, Package, ShoppingCart, Target, CalendarCheck, M
 import { useApp } from '../contexts/AppContext';
 import { UserProfile } from '../types';
 
-const navItems = [
-  { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/clientes', icon: Users, label: 'Clientes' },
-  { to: '/produtos', icon: Package, label: 'Produtos' },
-  { to: '/vendas', icon: ShoppingCart, label: 'Vendas' },
-  { to: '/leads', icon: Target, label: 'Leads & Orçamentos' },
-  { to: '/followups', icon: CalendarCheck, label: 'Pós-venda' },
-  { to: '/mensagens', icon: MessageCircle, label: 'Mensagens' },
-  { to: '/marketing', icon: Megaphone, label: 'Marketing' },
-  { to: '/relatorios', icon: BarChart3, label: 'Relatórios' },
+interface NavItem {
+  to: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+// Agrupamento por fluxo de trabalho: vender, relacionar, analisar.
+const navGroups: NavGroup[] = [
+  {
+    title: 'Comercial',
+    items: [
+      { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
+      { to: '/clientes', icon: Users, label: 'Clientes' },
+      { to: '/vendas', icon: ShoppingCart, label: 'Vendas' },
+      { to: '/leads', icon: Target, label: 'Leads & Orçamentos' },
+      { to: '/produtos', icon: Package, label: 'Produtos' },
+    ],
+  },
+  {
+    title: 'Relacionamento',
+    items: [
+      { to: '/followups', icon: CalendarCheck, label: 'Pós-venda' },
+      { to: '/mensagens', icon: MessageCircle, label: 'Mensagens' },
+      { to: '/marketing', icon: Megaphone, label: 'Marketing' },
+    ],
+  },
+  {
+    title: 'Gestão',
+    items: [{ to: '/relatorios', icon: BarChart3, label: 'Relatórios' }],
+  },
 ];
+
+const allItems = navGroups.flatMap(g => g.items);
 
 interface LayoutProps {
   onLogout?: () => void;
@@ -26,72 +53,102 @@ export default function Layout({ onLogout, user }: LayoutProps) {
   const { toast } = useApp();
   const location = useLocation();
 
+  const currentItem =
+    allItems.find(item => (item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to))) ??
+    (location.pathname.startsWith('/clientes/') ? allItems.find(i => i.to === '/clientes') : undefined);
+
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      {/* Mobile overlay */}
+    <div className="min-h-screen flex bg-gray-50">
+      {/* Overlay do menu em telas pequenas */}
       {sidebarOpen && (
-        <div className="modal-backdrop fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="modal-backdrop fixed inset-0 bg-gray-900/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Sidebar */}
-      <aside className={`drawer fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
-          <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
-            <Eye className="w-7 h-7 text-blue-600" />
-            <span className="text-lg font-bold text-gray-800">Ateliê da Ótica</span>          <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
-            <X className="w-5 h-5 text-gray-500" />
+      <aside
+        className={`drawer fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-50 w-64 flex flex-col bg-[#0b1530] text-slate-300 transform ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="flex items-center gap-3 px-5 h-16 border-b border-white/5">
+          <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shadow-md">
+            <Eye className="w-5 h-5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-white leading-tight truncate">Ateliê da Ótica</p>
+            <p className="text-[11px] text-slate-400 leading-tight">Gestão comercial</p>
+          </div>
+          <button className="ml-auto lg:hidden p-1 text-slate-400 hover:text-white" onClick={() => setSidebarOpen(false)} aria-label="Fechar menu">
+            <X className="w-5 h-5" />
           </button>
         </div>
-        <nav className="p-3 space-y-1">
-          {navItems.map(item => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] ${
-                  isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`
-              }
-            >
-              <item.icon className="w-5 h-5" />
-              {item.label}
-            </NavLink>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {navGroups.map(group => (
+            <div key={group.title}>
+              <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{group.title}</p>
+              <div className="space-y-0.5">
+                {group.items.map(item => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    onClick={() => setSidebarOpen(false)}
+                    className={({ isActive }) =>
+                      `relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        isActive ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-blue-400" />}
+                        <item.icon className="w-[18px] h-[18px] shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-100">
-          <div className="flex items-center gap-2 text-xs text-gray-400">
-            <div className="w-2 h-2 rounded-full bg-green-400"></div>
+
+        <div className="px-4 py-4 border-t border-white/5">
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             Modo demonstração — dados locais
           </div>
         </div>
       </aside>
 
-      {/* Main content */}
+      {/* Conteúdo principal */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-3 sticky top-0 z-30">
-          <button className="lg:hidden" onClick={() => setSidebarOpen(true)}>
-            <Menu className="w-6 h-6 text-gray-600" />
+        <header className="bg-white/90 backdrop-blur border-b border-gray-200 h-16 px-4 md:px-8 flex items-center gap-3 sticky top-0 z-30">
+          <button className="lg:hidden p-1.5 -ml-1.5 rounded-lg text-gray-600 hover:bg-gray-100" onClick={() => setSidebarOpen(true)} aria-label="Abrir menu">
+            <Menu className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-semibold text-gray-800 hidden sm:block">Sistema de Gestão Comercial</h1>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-sm text-gray-500 hidden sm:inline">{user?.name || 'Administrador'}</span>
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-semibold text-sm">
+          <nav className="hidden sm:flex items-center gap-2 text-sm min-w-0" aria-label="Localização">
+            <span className="text-gray-400">Ótica 360</span>
+            <span className="text-gray-300">/</span>
+            <span className="font-medium text-gray-800 truncate">{currentItem?.label ?? 'Módulo'}</span>
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="hidden sm:inline text-sm font-medium text-gray-700">{user?.name || 'Administrador'}</span>
+            <div className="w-9 h-9 rounded-full bg-blue-50 ring-1 ring-blue-100 flex items-center justify-center text-blue-700 font-semibold text-sm">
               {(user?.name || 'A').charAt(0).toUpperCase()}
             </div>
             {onLogout && (
-              <button onClick={onLogout} className="p-1.5 text-gray-400 hover:text-red-600 rounded" title="Sair">
+              <button onClick={onLogout} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Sair" aria-label="Sair">
                 <LogOut className="w-4 h-4" />
               </button>
             )}
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 p-4 md:p-6 overflow-auto">
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 overflow-auto">
           {/* A chave por rota reinicia a entrada da página a cada navegação */}
-          <div key={location.pathname} className="page-enter">
+          <div key={location.pathname} className="page-enter mx-auto max-w-7xl">
             <Outlet />
           </div>
         </main>
@@ -99,7 +156,7 @@ export default function Layout({ onLogout, user }: LayoutProps) {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-4 right-4 bg-green-600 text-white px-4 py-3 rounded-lg shadow-lg z-[100] animate-fade-in">
+        <div className="fixed bottom-4 right-4 bg-gray-900 text-white text-sm px-4 py-3 rounded-lg shadow-xl z-[100] animate-fade-in">
           {toast}
         </div>
       )}
