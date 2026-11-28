@@ -1,15 +1,131 @@
 @import "tailwindcss";
 
-@keyframes fade-in {
-  from { opacity: 0; transform: translateY(10px); }
+/*
+ * Sistema de movimento — Ótica 360
+ * Princípios: movimento curto e com propósito, curvas ease-out (a resposta
+ * começa rápida), animar apenas transform/opacity, e respeitar
+ * prefers-reduced-motion (mantém apenas fades e feedback de estado).
+ */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 300ms;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes fade-only {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Entrada de página: leve deslocamento + fade */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out;
+/* Entrada de modal: parte de 96% (nunca de 0) para não parecer "pop" artificial */
+@keyframes modal-panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Custom scrollbar */
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Toasts e itens que entram em lista */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes stagger-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Utilitários de movimento ---------- */
+
+.page-enter {
+  animation: page-enter var(--dur-base) var(--ease-out) both;
+}
+
+/* Backdrop faz fade; o painel (primeiro filho) escala suavemente */
+.modal-backdrop {
+  animation: backdrop-in var(--dur-fast) ease-out both;
+}
+.modal-backdrop > div {
+  animation: modal-panel-in var(--dur-base) var(--ease-out) both;
+  transform-origin: center;
+}
+
+.animate-fade-in {
+  animation: toast-in var(--dur-base) var(--ease-out) both;
+}
+
+/* Entrada escalonada: o delay é definido inline (animationDelay) */
+.stagger-in {
+  animation: stagger-in var(--dur-slow) var(--ease-out) both;
+}
+
+/* Elevação sutil em cards de indicadores (apenas dispositivos com hover) */
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -14px rgb(15 23 42 / 0.35);
+  }
+}
+
+/* Gaveta lateral (sidebar mobile) */
+.drawer {
+  transition-property: transform;
+  transition-duration: var(--dur-slow);
+  transition-timing-function: var(--ease-drawer);
+}
+
+/* Feedback de pressionar: resposta imediata, sem transição de entrada */
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: scale(0.97);
+}
+
+/* Transições suaves de cor/sombra em botões e campos (sem afetar layout) */
+button,
+[role="button"] {
+  transition-property: background-color, color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+input,
+select,
+textarea {
+  transition-property: border-color, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: ease-out;
+}
+
+tbody tr {
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+/* Foco visível para navegação por teclado */
+:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* ---------- Scrollbar ---------- */
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -25,7 +141,6 @@
   background: #9ca3af;
 }
 
-/* Smooth transitions */
 * {
   scroll-behavior: smooth;
 }
@@ -34,4 +149,36 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---------- Reduced motion ----------
+ * Remove deslocamento, escala e transições longas. Mantém apenas fades
+ * curtos e o giro do loader (indicador de atividade essencial). */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+
+  .page-enter,
+  .stagger-in,
+  .modal-backdrop > div,
+  .animate-fade-in {
+    animation-name: fade-only;
+    animation-duration: var(--dur-fast);
+    animation-timing-function: ease-out;
+  }
+
+  .lift:hover,
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active {
+    transform: none;
+  }
+
+  .drawer {
+    transition-duration: 1ms;
+  }
+
+  .animate-spin {
+    animation-duration: 1.4s;
+  }
 }

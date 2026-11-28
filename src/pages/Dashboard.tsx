@@ -3,9 +3,12 @@ import { useApp } from '../contexts/AppContext';
 import { formatCurrency, formatDate, isOverdue, isToday } from '../utils/format';
 import { TrendingUp, Users, ShoppingCart, Target, CalendarCheck, AlertTriangle, DollarSign, BarChart3 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { usePrefersReducedMotion, CHART_ANIMATION } from '../utils/motion';
 
 export default function Dashboard() {
   const { state } = useApp();
+  const reducedMotion = usePrefersReducedMotion();
+  const chartAnimation = { isAnimationActive: !reducedMotion, animationDuration: CHART_ANIMATION.duration, animationEasing: CHART_ANIMATION.easing };
   const { sales, customers, leads, followUps, quotes } = state;
 
   const stats = useMemo(() => {
@@ -86,8 +89,12 @@ export default function Dashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {cards.map(card => (
-          <div key={card.label} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+        {cards.map((card, i) => (
+          <div
+            key={card.label}
+            className="stagger-in lift bg-white rounded-xl border border-gray-100 p-4 shadow-sm"
+            style={{ animationDelay: `${Math.min(i, 7) * 40}ms` }}
+          >
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${card.color}`}>
                 <card.icon className="w-5 h-5" />
@@ -112,7 +119,7 @@ export default function Dashboard() {
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} />
                 <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} {...chartAnimation} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -126,7 +133,7 @@ export default function Dashboard() {
           {salesByOrigin.length > 0 ? (
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
-                <Pie data={salesByOrigin} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" label={({ name }) => name}>
+                <Pie data={salesByOrigin} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" label={({ name }) => name} {...chartAnimation}>
                   {salesByOrigin.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
                 <Tooltip formatter={(v: number) => formatCurrency(v)} />
