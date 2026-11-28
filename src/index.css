@@ -52,8 +52,10 @@
 
 /* ---------- Utilitários de movimento ---------- */
 
+/* backwards (e não both): não retém o transform após o fim, para que o
+   wrapper não vire containing block dos modais position: fixed */
 .page-enter {
-  animation: page-enter var(--dur-base) var(--ease-out) both;
+  animation: page-enter var(--dur-base) var(--ease-out) backwards;
 }
 
 /* Backdrop faz fade; o painel (primeiro filho) escala suavemente */
@@ -61,17 +63,19 @@
   animation: backdrop-in var(--dur-fast) ease-out both;
 }
 .modal-backdrop > div {
-  animation: modal-panel-in var(--dur-base) var(--ease-out) both;
+  animation: modal-panel-in var(--dur-base) var(--ease-out) backwards;
   transform-origin: center;
 }
 
 .animate-fade-in {
-  animation: toast-in var(--dur-base) var(--ease-out) both;
+  animation: toast-in var(--dur-base) var(--ease-out) backwards;
 }
 
-/* Entrada escalonada: o delay é definido inline (animationDelay) */
+/* Entrada escalonada: o delay é definido inline (animationDelay).
+   Com backwards, o transform não fica preso depois da animação, então
+   .lift:hover continua funcionando no mesmo elemento. */
 .stagger-in {
-  animation: stagger-in var(--dur-slow) var(--ease-out) both;
+  animation: stagger-in var(--dur-slow) var(--ease-out) backwards;
 }
 
 /* Elevação sutil em cards de indicadores (apenas dispositivos com hover) */
@@ -87,7 +91,8 @@
 
 /* Gaveta lateral (sidebar mobile) */
 .drawer {
-  transition-property: transform;
+  /* Tailwind 4 usa a propriedade individual `translate` para translate-x-* */
+  transition-property: transform, translate;
   transition-duration: var(--dur-slow);
   transition-timing-function: var(--ease-drawer);
 }
