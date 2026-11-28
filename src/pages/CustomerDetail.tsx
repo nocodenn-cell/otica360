@@ -141,7 +141,7 @@ export default function CustomerDetail() {
 
       {/* Follow-up Form */}
       {showFollowUpForm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+        <div className="modal-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl w-full max-w-md p-6">
             <h3 className="text-lg font-bold mb-4">Nova Tarefa de Acompanhamento</h3>
             <div className="space-y-3">

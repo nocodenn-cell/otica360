@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Users, Package, ShoppingCart, Target, CalendarCheck, MessageCircle, BarChart3, Megaphone, Menu, X, Eye, LogOut } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { UserProfile } from '../types';
@@ -24,16 +24,17 @@ interface LayoutProps {
 export default function Layout({ onLogout, user }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { toast } = useApp();
+  const location = useLocation();
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Mobile overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="modal-backdrop fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      <aside className={`drawer fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
           <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
             <Eye className="w-7 h-7 text-blue-600" />
             <span className="text-lg font-bold text-gray-800">Ateliê da Ótica</span>          <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
@@ -48,7 +49,7 @@ export default function Layout({ onLogout, user }: LayoutProps) {
               end={item.to === '/'}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] ${
                   isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                 }`
               }
@@ -89,7 +90,10 @@ export default function Layout({ onLogout, user }: LayoutProps) {
 
         {/* Page content */}
         <main className="flex-1 p-4 md:p-6 overflow-auto">
-          <Outlet />
+          {/* A chave por rota reinicia a entrada da página a cada navegação */}
+          <div key={location.pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 

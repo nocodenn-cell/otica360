@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye } from 'lucide-react';
+import { Eye, Loader2 } from 'lucide-react';
 import { signInDemo, getAuthMode } from '../utils/auth';
 import { UserProfile } from '../types';
 
@@ -97,8 +97,10 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full px-4 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-4 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
+              aria-busy={loading}
             >
+              {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
               {loading ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
