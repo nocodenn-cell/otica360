@@ -1,5 +1,12 @@
 import { AppState, Customer, Product, Sale, Lead, Quote, FollowUpTask, MessageEvent, MessageTemplate, MarketingCampaign } from '../types';
 import { v4 as uuid } from 'uuid';
+import {
+  applySaleStock,
+  applyStockOperation,
+  checkStockAvailability,
+  restoreSaleStock,
+  StockOperationInput,
+} from './stock';
 
 const STORAGE_KEY = 'atelie_da_otica_data';
 
@@ -10,6 +17,7 @@ function getInitialState(): AppState {
     user: { id: 'user-1', organizationId: orgId, name: 'Administrador', email: 'admin@ateliedaotica.com', role: 'admin', createdAt: new Date().toISOString() },
     customers: [],
     products: [],
+    stockMovements: [],
     sales: [],
     leads: [],
     quotes: [],
@@ -25,11 +33,24 @@ function getInitialState(): AppState {
   };
 }
 
+function normalizeState(raw: AppState): AppState {
+  const products = (raw.products ?? []).map(product => ({
+    ...product,
+    stockQuantity: product.stockQuantity === undefined ? null : product.stockQuantity,
+    minStock: typeof product.minStock === 'number' ? product.minStock : 0,
+  }));
+  return {
+    ...raw,
+    products,
+    stockMovements: raw.stockMovements ?? [],
+  };
+}
+
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw);
+      return normalizeState(JSON.parse(raw));
     }
   } catch (e) {
     console.error('Error loading state:', e);
@@ -78,12 +99,15 @@ export function findDuplicateCustomers(customers: Customer[], phone: string, exc
 
 // Product operations
 export function addProduct(state: AppState, product: Omit<Product, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>): AppState {
+  const now = new Date().toISOString();
   const newProduct: Product = {
     ...product,
+    stockQuantity: product.stockQuantity ?? null,
+    minStock: product.minStock ?? 0,
     id: uuid(),
     organizationId: state.organization.id,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
   return { ...state, products: [...state.products, newProduct] };
 }
@@ -97,25 +121,63 @@ export function updateProduct(state: AppState, id: string, updates: Partial<Prod
 
 // Sale operations
 export function addSale(state: AppState, sale: Omit<Sale, 'id' | 'organizationId' | 'createdAt' | 'updatedAt'>): AppState {
+  const availability = checkStockAvailability(state.products, sale.items);
+  if (availability) throw new Error(availability);
+
+  const now = new Date().toISOString();
   const newSale: Sale = {
     ...sale,
     id: uuid(),
     organizationId: state.organization.id,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
+  const stock = applySaleStock(state.products, sale.items, newSale.id, sale.date);
+
   // Update customer last purchase
   let customers = state.customers;
   if (sale.customerId) {
-    customers = customers.map(c => c.id === sale.customerId ? { ...c, lastPurchaseDate: sale.date, updatedAt: new Date().toISOString() } : c);
+    customers = customers.map(c => c.id === sale.customerId ? { ...c, lastPurchaseDate: sale.date, updatedAt: now } : c);
   }
-  return { ...state, sales: [...state.sales, newSale], customers };
+  return {
+    ...state,
+    sales: [...state.sales, newSale],
+    customers,
+    products: stock.products,
+    stockMovements: [...state.stockMovements, ...stock.movements],
+  };
 }
 
 export function updateSaleStatus(state: AppState, id: string, status: Sale['status']): AppState {
+  const sale = state.sales.find(s => s.id === id);
+  const now = new Date().toISOString();
+  const nextSales = state.sales.map(s => s.id === id ? { ...s, status, updatedAt: now } : s);
+
+  if (status === 'cancelled' && sale && sale.status !== 'cancelled') {
+    const restored = restoreSaleStock(
+      state.products,
+      sale,
+      state.stockMovements,
+      now.split('T')[0],
+    );
+    return {
+      ...state,
+      sales: nextSales,
+      products: restored.products,
+      stockMovements: [...state.stockMovements, ...restored.movements],
+    };
+  }
+
+  return { ...state, sales: nextSales };
+}
+
+export function addStockMovement(state: AppState, input: StockOperationInput): AppState {
+  const result = applyStockOperation(state.products, input);
+  if (!result.movement) return state;
   return {
     ...state,
-    sales: state.sales.map(s => s.id === id ? { ...s, status, updatedAt: new Date().toISOString() } : s),
+    products: result.products,
+    stockMovements: [...state.stockMovements, result.movement],
   };
 }
 
